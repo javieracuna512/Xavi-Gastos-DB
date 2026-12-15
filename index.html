@@ -103,7 +103,20 @@
   .bar-track { flex: 1; background: var(--bg3); border-radius: 3px; height: 14px; position: relative; }
   .bar-fill-inner { height: 14px; border-radius: 3px; }
   .bar-val { font-size: 11px; color: var(--text2); width: 70px; flex-shrink: 0; }
+  .blq { display: grid; grid-template-columns: 130px 1fr 170px 86px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .blq:last-child { border-bottom: none; }
+  .blq .bar-fill-inner { max-width: 100%; }
+  .blq-num { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .blq-num input { width: 68px; padding: 3px 6px; }
+  .blq .tag { text-align: center; }
+  .alerta { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.4; }
+  .alerta:last-child { border-bottom: none; }
   @media (max-width: 700px) {
+    .nav { flex-wrap: wrap; padding: 0 12px; }
+    #sync-indicator { flex: 1; text-align: right; }
+    .blq { grid-template-columns: 1fr auto; }
+    .blq .bar-track { grid-column: 1 / -1; order: 5; }
+    .blq .tag { order: 2; } .blq-num { order: 3; grid-column: 1 / -1; justify-content: flex-start; }
     .grid4 { grid-template-columns: repeat(2, 1fr); }
     .grid3 { grid-template-columns: repeat(2, 1fr); }
     .grid2 { grid-template-columns: 1fr; }
@@ -121,20 +134,19 @@
     .nav-tab { padding: 10px 7px; font-size: 10px; }
   }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
 
 <div class="nav">
   <div class="nav-brand">JA · Finanzas</div>
-  <div id="sync-indicator" style="font-size:10px;padding:0 10px;color:var(--text3);min-width:120px"></div>
-  <div class="nav-tab active" onclick="showPage('flujo',event)">Flujo de Caja</div>
+  <div id="sync-indicator" title="Clic para sincronizar ahora" onclick="sincronizar()" style="cursor:pointer;font-size:10px;padding:0 10px;color:var(--text3);min-width:120px"></div>
+  <div class="nav-tab" onclick="showPage('flujo',event)">Flujo de Caja</div>
   <div class="nav-tab" onclick="showPage('gastos',event)">Registro de Gastos</div>
-  <div class="nav-tab" onclick="showPage('resumen',event)">Dashboard</div>
+  <div class="nav-tab active" onclick="showPage('resumen',event)">Dashboard</div>
 </div>
 
 <!-- PAGE 1: FLUJO -->
-<div id="page-flujo" class="page active">
+<div id="page-flujo" class="page">
   <div class="flex-between mb12">
     <div>
       <div style="font-size:18px;font-weight:600;margin-bottom:3px">Flujo de Caja Personal · 2026–2027</div>
@@ -151,7 +163,7 @@
     <div class="metric"><div class="metric-label">Ahorrado hoy</div><div class="metric-val" id="kpi-ahorro">S/ 6,500</div><div class="metric-sub">Inicio abril 2026</div></div>
     <div class="metric"><div class="metric-label">Falta para máster</div><div class="metric-val" id="kpi-falta" style="color:var(--red)">—</div><div class="metric-sub" id="kpi-falta-sub">calculando...</div></div>
     <div class="metric"><div class="metric-label">Mes en que se paga máster</div><div class="metric-val" id="kpi-master-mes" style="font-size:16px">—</div><div class="metric-sub" id="kpi-master-sub">calculando...</div></div>
-    <div class="metric"><div class="metric-label">Saldo proyectado abr 2027</div><div class="metric-val" id="kpi-saldo-final">—</div><div class="metric-sub">Proyección dic 2027</div></div>
+    <div class="metric"><div class="metric-label">Saldo proyectado dic 2027</div><div class="metric-val" id="kpi-saldo-final">—</div><div class="metric-sub">Último acumulado de la tabla</div></div>
   </div>
   <div class="card mb12">
     <div class="card-title">Parámetros del flujo (editables)</div>
@@ -214,8 +226,8 @@
     </div>
     <div class="flex-gap">
       <button class="btn btn-primary" onclick="openModal()">+ Nuevo gasto</button>
-      <button class="btn" onclick="exportarExcel('mes')" style="background:var(--green);color:white;border-color:var(--green)">↓ Exportar mes</button>
-      <button class="btn" onclick="exportarExcel('todo')" style="background:var(--green-bg);color:var(--green);border-color:var(--green-border)">↓ Exportar todo</button>
+      <button class="btn" onclick="conExcel(()=>exportarExcel('mes'))" style="background:var(--green);color:white;border-color:var(--green)">↓ Exportar mes</button>
+      <button class="btn" onclick="conExcel(()=>exportarExcel('todo'))" style="background:var(--green-bg);color:var(--green);border-color:var(--green-border)">↓ Exportar todo</button>
     </div>
   </div>
   <div class="card mb12">
@@ -223,20 +235,6 @@
       <div class="form-group"><label class="form-label">Filtrar por mes</label>
         <select id="filtro-mes" onchange="renderGastos()">
           <option value="">Todos</option>
-          <option value="2026-01">Ene 2026</option><option value="2026-02">Feb 2026</option>
-          <option value="2026-03">Mar 2026</option><option value="2026-04" >Abr 2026</option>
-          <option value="2026-05">May 2026</option><option value="2026-06">Jun 2026</option>
-          <option value="2026-07">Jul 2026</option><option value="2026-08">Ago 2026</option>
-          <option value="2026-09">Set 2026</option><option value="2026-10">Oct 2026</option>
-          <option value="2026-11">Nov 2026</option><option value="2026-12">Dic 2026</option>
-          <option value="2027-01">Ene 2027</option><option value="2027-02">Feb 2027</option>
-          <option value="2027-03">Mar 2027</option><option value="2027-04" >Abr 2027</option>
-          <option value="2027-05">May 2027</option><option value="2027-06">Jun 2027</option>
-          <option value="2027-07">Jul 2027</option><option value="2027-08">Ago 2027</option>
-          <option value="2027-09">Set 2027</option><option value="2027-10">Oct 2027</option>
-          <option value="2027-11">Nov 2027</option><option value="2027-12">Dic 2027</option>
-
-          
         </select>
       </div>
       <div class="form-group"><label class="form-label">Tipo de gasto</label>
@@ -252,7 +250,6 @@
       <div class="form-group"><label class="form-label">Buscar detalle</label><input type="text" id="filtro-buscar" placeholder="Buscar..." oninput="renderGastos()"></div>
       <div style="display:flex;gap:8px">
         <button class="btn" onclick="limpiarFiltros()" style="flex:1">Limpiar</button>
-        <button class="btn btn-danger btn-sm" onclick="if(confirm('¿Borrar todos los gastos nuevos?')){gastos=gastos.filter(g=>HIST_PREVIO.find(h=>h.id===g.id));saveData();renderGastos();}">Borrar todo</button>
       </div>
     </div>
   </div>
@@ -270,36 +267,28 @@
 </div>
 
 <!-- PAGE 3: DASHBOARD -->
-<div id="page-resumen" class="page">
+<div id="page-resumen" class="page active">
   <div style="font-size:18px;font-weight:600;margin-bottom:3px">Dashboard de Gastos</div>
   <div style="font-size:12px;color:var(--text2);margin-bottom:16px">Resumen visual · basado en gastos registrados</div>
   <div class="flex-gap mb12">
     <span style="font-size:12px;color:var(--text2)">Ver mes:</span>
     <select id="dash-mes" onchange="renderDashboard()" style="width:auto;padding:6px 10px">
-      <option value="2025-08">Ago 2025</option><option value="2025-09">Set 2025</option>
-      <option value="2025-10">Oct 2025</option><option value="2025-11">Nov 2025</option>
-      <option value="2025-12">Dic 2025</option><option value="2026-01">Ene 2026</option>
-      <option value="2026-02">Feb 2026</option><option value="2026-03">Mar 2026</option>
-      <option value="2026-04" selected>Abr 2026</option>
-      <option value="2026-05">May 2026</option><option value="2026-06">Jun 2026</option>
-      <option value="2026-07">Jul 2026</option><option value="2026-08">Ago 2026</option>
-      <option value="2026-09">Set 2026</option><option value="2026-10">Oct 2026</option>
-      <option value="2026-11">Nov 2026</option><option value="2026-12">Dic 2026</option>
     </select>
     <span style="font-size:12px;color:var(--text3)" id="dash-total-label"></span>
+    <button class="btn btn-primary btn-sm" onclick="openModal()">+ Nuevo gasto</button>
+  </div>
+  <div class="grid4" id="ctl-kpis"></div>
+  <div class="grid2">
+    <div class="card"><div class="card-title">Gasto vs tope por bloque · topes editables</div><div id="ctl-bloques"></div></div>
+    <div class="card"><div class="card-title">Para revisar este mes</div><div id="ctl-alertas"></div></div>
   </div>
   <div class="grid2">
     <div class="card"><div class="card-title">Gasto por categoría</div><div id="chart-cats" class="bar-chart"></div></div>
     <div class="card"><div class="card-title">Por forma de pago</div><div id="chart-pago" class="bar-chart"></div></div>
   </div>
-  <div class="grid3" style="margin-top:0">
-    <div class="metric" id="dash-total"></div>
-    <div class="metric" id="dash-mayor-cat"></div>
-    <div class="metric" id="dash-transacciones"></div>
-  </div>
   <div class="card" style="margin-top:16px">
     <div class="flex-between mb12" style="align-items:center">
-      <div class="card-title" style="margin-bottom:0">Gasto total por mes · histórico</div>
+      <div class="card-title" style="margin-bottom:0">Vida vs resto por mes · histórico</div>
       <div class="flex-gap" style="flex-wrap:wrap;gap:6px">
         <span style="font-size:11px;color:var(--text2)">Filtrar:</span>
         <label style="font-size:10px;display:flex;align-items:center;gap:3px"><input type="checkbox" id="hf-rest" checked onchange="renderHistoricoChart()"> Restaurantes</label>
@@ -335,7 +324,7 @@
           <option value="2026" selected>2026</option><option value="2027">2027</option>
         </select>
         <button class="btn btn-sm" onclick="document.getElementById('pivot-year').value='';renderPivot()">Todo</button>
-        <button class="btn btn-sm" style="background:var(--green);color:white;border-color:var(--green)" onclick="exportarPivot()">↓ Exportar pivot</button>
+        <button class="btn btn-sm" style="background:var(--green);color:white;border-color:var(--green)" onclick="conExcel(exportarPivot)">↓ Exportar pivot</button>
       </div>
     </div>
     <div id="pivot-wrap" style="overflow-x:auto;max-height:480px;overflow-y:auto">
@@ -372,6 +361,10 @@
     <div class="form-group" style="margin-bottom:16px">
       <label class="form-label">Detalle / descripción</label>
       <input type="text" id="g-detalle" placeholder="Ej: Almuerzo, Gasolina, Netflix...">
+    </div>
+    <div class="form-group" id="g-rep-wrap" style="margin-bottom:16px">
+      <label class="form-label">Repetir por N meses (cuotas, préstamo, Eurotrip)</label>
+      <input type="number" id="g-rep" value="1" min="1" max="48" step="1">
     </div>
     <div class="flex-gap" style="justify-content:flex-end">
       <button class="btn" onclick="closeModal()">Cancelar</button>
@@ -941,121 +934,174 @@ function setSyncIndicator(state, msg){
   el.style.color = state==='error' ? 'var(--red)' : state==='ok' ? 'var(--green)' : 'var(--text3)';
 }
 
-async function loadData(){
-  if(!SYNC_ENABLED) return;
-  setSyncIndicator('syncing','Sincronizando...');
+// Fecha local (toISOString usa UTC: en Perú, desde las 7 pm ya daba el día siguiente)
+function hoyLocal(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+
+const HIST_IDS = new Set(HIST_PREVIO.map(h => h.id));
+
+// COLA: solo lo creado, editado o borrado que la nube aún no confirma. Borrado = monto 0.
+let cola = {};
+try { cola = JSON.parse(localStorage.getItem('javier_cola')) || {}; } catch(e){}
+function guardarLocal(){
   try {
-    const url = GAS_URL + '?action=load&ts=' + Date.now();
-    const res = await fetch(url, { cache: 'no-store' });
-    const text = await res.text();
-    let data;
-    try { data = JSON.parse(text); }
-    catch(e) {
-      setSyncIndicator('error','Respuesta inválida del servidor');
-      console.error('No es JSON:', text.substring(0,300));
-      return;
-    }
-    if(data.gastos && Array.isArray(data.gastos)){
-      const merged = [...HIST_PREVIO];
-      // Agregar todo lo de la nube
-      data.gastos.forEach(g => {
-        if(g.id && g.fecha && g.monto > 0 && !merged.find(x => x.id === g.id)){
-          merged.push(g);
-        }
-      });
-      // Preservar gastos locales nuevos aún no subidos (pendientes)
-      const pendientes = gastos.filter(g =>
-        !HIST_PREVIO.find(h => h.id === g.id) &&
-        !data.gastos.find(n => n.id === g.id)
-      );
-      pendientes.forEach(g => merged.push(g));
-      gastos = merged;
-      localStorage.setItem('javier_gastos', JSON.stringify(gastos));
-      renderGastos();
-      renderFlujo();
-      const nuevosEnNube = data.gastos.length;
-      setSyncIndicator('ok', `Sincronizado ✓ · ${nuevosEnNube} en nube · ${pendientes.length} pendientes`);
-      setTimeout(() => setSyncIndicator('idle',''), 5000);
-    } else {
-      setSyncIndicator('error','Respuesta sin gastos: ' + JSON.stringify(data).substring(0,100));
-    }
-  } catch(e){
-    setSyncIndicator('error','Error: ' + e.message);
-    console.error('loadData error:', e);
-    try {
-      const raw = localStorage.getItem('javier_gastos');
-      if(raw){ gastos = JSON.parse(raw); }
-      else { gastos = [...HIST_PREVIO]; }
-      renderGastos(); renderFlujo();
-    } catch(ex){ gastos = [...HIST_PREVIO]; renderGastos(); renderFlujo(); }
+    localStorage.setItem('javier_gastos', JSON.stringify(gastos));
+    localStorage.setItem('javier_cola', JSON.stringify(cola));
+  } catch(e){ console.error('localStorage:', e); }
+}
+function igual(a,b){ return a.fecha===b.fecha && a.tipo===b.tipo && String(a.detalle||'')===String(b.detalle||'') && +a.monto===+b.monto && a.pago===b.pago; }
+function renderTodo(){ llenarMeses(); renderGastos(); renderFlujo(); renderDashboard(); }
+
+async function loadData(){
+  const res = await fetch(GAS_URL + '?action=load&ts=' + Date.now(), { cache: 'no-store' });
+  const data = JSON.parse(await res.text());
+  if(!Array.isArray(data.gastos)) throw new Error('respuesta sin gastos');
+  const nube = new Map();
+  data.gastos.forEach(g => { if(g.id && !HIST_IDS.has(g.id)) nube.set(g.id, g); });
+
+  // Solo la primera vez con esta versión: rescatar gastos que quedaron en este equipo sin subir
+  if(!localStorage.getItem('javier_sync_v2')){
+    gastos.forEach(g => { if(!HIST_IDS.has(g.id) && !nube.has(g.id) && !cola[g.id]) cola[g.id] = g; });
+    localStorage.setItem('javier_sync_v2', '1');
+  }
+  // Confirmar contra la nube: sale de la cola solo lo que ya está igual allá
+  Object.keys(cola).forEach(id => {
+    const n = nube.get(id), c = cola[id];
+    if(c.monto > 0 ? (n && igual(n, c)) : (!n || !(n.monto > 0))) delete cola[id];
+  });
+  Object.keys(cola).forEach(id => nube.set(id, cola[id]));
+
+  const nuevos = HIST_PREVIO.concat([...nube.values()].filter(g => g.fecha && g.monto > 0));
+  const cambio = JSON.stringify(nuevos) !== JSON.stringify(gastos);
+  gastos = nuevos;
+  guardarLocal();
+  if(cambio) renderTodo();
+}
+
+// Sube solo la cola, de a 5 para no superar el límite de URL
+async function subirCola(){
+  const lista = Object.values(cola), LOTE = 5;
+  for(let i = 0; i < lista.length; i += LOTE){
+    setSyncIndicator('syncing', 'Guardando ' + Math.min(i+LOTE, lista.length) + '/' + lista.length + '...');
+    const payload = btoa(unescape(encodeURIComponent(JSON.stringify(lista.slice(i, i+LOTE)))));
+    const r = await fetch(GAS_URL + '?action=save&data=' + encodeURIComponent(payload) + '&ts=' + Date.now(), { cache: 'no-store' });
+    const result = JSON.parse(await r.text());
+    if(result.status !== 'ok') throw new Error(result.message || 'la nube rechazó el guardado');
   }
 }
 
-function saveData(){
-  const soloNuevos = gastos.filter(g => !HIST_PREVIO.find(h => h.id === g.id));
-  localStorage.setItem('javier_gastos', JSON.stringify(gastos));
-  renderGastos(); renderFlujo();
-
-  if(!SYNC_ENABLED || soloNuevos.length === 0) return;
-
+let otraVez = false, ultimaSync = 0;
+async function sincronizar(){
+  if(!SYNC_ENABLED) return;
+  if(isSaving){ otraVez = true; return; }
   isSaving = true;
-  setSyncIndicator('syncing', 'Guardando ' + soloNuevos.length + ' gastos...');
-
-  // ✅ CLAVE: enviar de a 5 gastos por vez para no superar límite de URL
-  const LOTE = 5;
-  const lotes = [];
-  for(let i = 0; i < soloNuevos.length; i += LOTE){
-    lotes.push(soloNuevos.slice(i, i + LOTE));
+  setSyncIndicator('syncing', 'Sincronizando...');
+  try {
+    await loadData();
+    if(Object.keys(cola).length){ await subirCola(); await loadData(); }
+    ultimaSync = Date.now();
+    const n = Object.keys(cola).length;
+    if(n) setSyncIndicator('error', n + ' cambio(s) sin confirmar en la nube · guardados aquí');
+    else setSyncIndicator('ok', 'Al día ' + new Date().toTimeString().substring(0,5));
+  } catch(e){
+    console.error('sync:', e);
+    const n = Object.keys(cola).length;
+    setSyncIndicator('error', 'Sin conexión con la nube' + (n ? ' · ' + n + ' pendiente(s) a salvo aquí' : ''));
   }
+  isSaving = false;
+  if(otraVez){ otraVez = false; sincronizar(); }
+}
 
-  let loteIdx = 0;
-  let totalAdded = 0;
+function saveData(cambios){
+  cambios.forEach(g => { cola[g.id] = g; });
+  guardarLocal();
+  renderTodo();
+  sincronizar();
+}
 
-  function enviarLote(){
-    if(loteIdx >= lotes.length){
-      // Todos los lotes enviados
-      isSaving = false;
-      setSyncIndicator('ok', 'Guardado ✓ · ' + totalAdded + ' nuevos subidos');
-      setTimeout(() => loadData(), 1500);
-      return;
+// ============================================================
+// BLOQUES Y TOPES
+// ============================================================
+const BLOQUES = [
+  {id:'vida',     nom:'Vida',              tope:1700, color:'#1a5fa8'},
+  {id:'familia',  nom:'Familia',           tope:300,  color:'#b06010'},
+  {id:'deuda',    nom:'Préstamos',         tope:320,  color:'#5a3db0'},
+  {id:'eurotrip', nom:'Eurotrip',          tope:390,  color:'#006064'},
+  {id:'cuotas',   nom:'Cuotas y compras',  tope:270,  color:'#5a5a55'}
+];
+try { const t = JSON.parse(localStorage.getItem('javier_topes')) || {}; BLOQUES.forEach(b => { if(t[b.id] >= 0) b.tope = t[b.id]; }); } catch(e){}
+function setTope(id, v){
+  BLOQUES.find(b => b.id===id).tope = Math.max(0, +v || 0);
+  const t = {}; BLOQUES.forEach(b => t[b.id] = b.tope);
+  try { localStorage.setItem('javier_topes', JSON.stringify(t)); } catch(e){}
+  renderGastos(); renderDashboard();
+}
+// Regla única: aquí se decide a qué bloque va cada gasto
+function bloqueDe(g){
+  const d = (g.detalle||'').toLowerCase();
+  if(g.tipo==='Prestamos' || g.tipo==='Intereses' || d==='desgravamen') return 'deuda';
+  if(d.startsWith('eurotrip')) return 'eurotrip';
+  if(d==='familia') return 'familia';
+  if(g.tipo==='Inversión' || g.tipo==='Compra Celular') return 'cuotas';
+  return 'vida';
+}
+const topeVida = () => BLOQUES[0].tope;
+function mesMas(ym, n){ const d = new Date(+ym.substring(0,4), +ym.substring(5,7)-1+n, 1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function llenarMeses(){
+  const act = hoyLocal().substring(0,7);
+  let max = mesMas(act, 1), min = '2025-08';
+  gastos.forEach(g => { const k = g.fecha.substring(0,7); if(k > max) max = k; if(k < min) min = k; });
+  let o = ''; for(let m = max; m >= min; m = mesMas(m, -1)) o += '<option value="'+m+'">'+mesLabel(m)+'</option>';
+  [['filtro-mes','<option value="">Todos</option>'],['dash-mes','']].forEach(([id, pre]) => {
+    const el = document.getElementById(id), prev = el.options.length > 1 ? el.value : act;
+    el.innerHTML = pre + o; el.value = prev;
+  });
+}
+// Mismo detalle y casi mismo monto: el mismo día, o dos veces al mes si es un cargo mensual
+function duplicados(lista){
+  const usados = new Set(), out = [];
+  lista.forEach((a, i) => { if(usados.has(a.id)) return;
+    for(let j = i+1; j < lista.length; j++){ const b = lista[j];
+      if(usados.has(b.id) || a.detalle!==b.detalle || Math.abs(a.monto-b.monto) > 1 || a.monto <= 1) continue;
+      const mensual = a.tipo==='Servicios Fijos' || a.tipo==='Suscripciones' || (a.monto >= 100 && a.monto===b.monto && bloqueDe(a)!=='familia');
+      if(a.fecha===b.fecha || mensual){ usados.add(a.id); usados.add(b.id); out.push([a, b]); break; }
     }
+  });
+  return out;
+}
+function renderControl(mes, lista){
+  const act = hoyLocal().substring(0,7), dia = +hoyLocal().substring(8), diasMes = new Date(+mes.substring(0,4), +mes.substring(5,7), 0).getDate();
+  const esAct = mes===act, quedan = diasMes - dia + 1;
+  const gas = {}; BLOQUES.forEach(b => gas[b.id] = 0);
+  lista.forEach(g => gas[bloqueDe(g)] += g.monto);
+  const total = lista.reduce((s,g) => s+g.monto, 0), topeT = BLOQUES.reduce((s,b) => s+b.tope, 0);
+  const libre = topeVida() - gas.vida, comp = total - gas.vida, topeC = topeT - topeVida();
+  const kpi = (l,v,sub,c) => `<div class="metric"><div class="metric-label">${l}</div><div class="metric-val" style="color:${c||'var(--text)'}">${v}</div><div class="metric-sub">${sub}</div></div>`;
+  document.getElementById('ctl-kpis').innerHTML =
+    kpi(libre >= 0 ? 'Te queda para Vida' : 'Vida excedida en', fmt(Math.abs(libre)), esAct && libre > 0 ? `${fmt(libre/quedan)} por día · ${quedan} días` : `tope ${fmt(topeVida())}`, libre < 0 ? 'var(--red)' : libre < topeVida()*.2 ? 'var(--amber)' : 'var(--green)') +
+    kpi('Vida', fmt(gas.vida), `${topeVida() ? Math.round(gas.vida/topeVida()*100) : 0}% del tope${esAct ? ` · va ${Math.round(dia/diasMes*100)}% del mes` : ''}`) +
+    kpi('Compromisos', fmt(comp), `tope ${fmt(topeC)} · familia, préstamos, viaje, cuotas`, comp > topeC ? 'var(--red)' : '') +
+    kpi('Total del mes', fmt(total), `tope ${fmt(topeT)} · ${lista.length} registros`, total > topeT ? 'var(--red)' : '');
+  document.getElementById('ctl-bloques').innerHTML = BLOQUES.map(b => {
+    const v = gas[b.id], p = b.tope ? v/b.tope : (v ? 9 : 0);
+    const [cl, tx] = p > 1.005 ? ['tag-red', '+' + fmt(v-b.tope)] : p >= .8 && b.id==='vida' ? ['tag-amber', 'Cerca'] : ['tag-green', 'OK'];
+    return `<div class="blq"><div style="font-weight:600">${b.nom}</div><div class="bar-track"><div class="bar-fill-inner" style="width:${Math.min(100,Math.round(p*100))}%;background:${p > 1.005 ? 'var(--red)' : b.color}"></div></div><div class="blq-num">${fmt(v)} de <input type="number" aria-label="Tope ${b.nom}" min="0" value="${b.tope}" onchange="setTope('${b.id}',this.value)"></div><span class="tag ${cl}">${tx}</span></div>`;
+  }).join('');
 
-    const lote = lotes[loteIdx];
-    const payload = btoa(unescape(encodeURIComponent(JSON.stringify(lote))));
-    const url = GAS_URL + '?action=save&data=' + encodeURIComponent(payload) + '&ts=' + Date.now();
-
-    console.log('Enviando lote', loteIdx+1, 'de', lotes.length, '| URL length:', url.length);
-
-    fetch(url, { method: 'GET', cache: 'no-store' })
-    .then(r => r.text())
-    .then(text => {
-      let result;
-      try { result = JSON.parse(text); }
-      catch(e) {
-        console.error('Respuesta no-JSON en lote', loteIdx, ':', text.substring(0,200));
-        setSyncIndicator('error', 'Error en lote ' + (loteIdx+1));
-        isSaving = false;
-        return;
-      }
-      if(result.status === 'ok'){
-        totalAdded += (result.added || 0);
-        setSyncIndicator('syncing', 'Lote ' + (loteIdx+1) + '/' + lotes.length + ' guardado...');
-        loteIdx++;
-        setTimeout(enviarLote, 500); // esperar 500ms entre lotes
-      } else {
-        setSyncIndicator('error', 'Error lote ' + (loteIdx+1) + ': ' + (result.message||''));
-        console.error('Error en lote:', result);
-        isSaving = false;
-      }
-    })
-    .catch(err => {
-      setSyncIndicator('error', 'Sin red en lote ' + (loteIdx+1));
-      console.error('Fetch error lote:', err);
-      isSaving = false;
-    });
+  const al = [];
+  BLOQUES.forEach(b => { if(gas[b.id] > b.tope*1.005) al.push(`<b>${b.nom}</b> pasó su tope por <b>${fmt(gas[b.id]-b.tope)}</b>`); });
+  // Categorías de Vida contra el promedio de los 3 meses anteriores
+  const previos = [1,2,3].map(n => mesMas(mes,-n)), prom = {}, hoyCat = {};
+  gastos.forEach(g => { if(bloqueDe(g)==='vida' && previos.includes(g.fecha.substring(0,7))) prom[g.tipo] = (prom[g.tipo]||0) + g.monto/3; });
+  lista.forEach(g => { if(bloqueDe(g)==='vida') hoyCat[g.tipo] = (hoyCat[g.tipo]||0) + g.monto; });
+  Object.entries(hoyCat).map(([t,v]) => [t, v, prom[t]||0]).filter(x => x[1]-x[2] >= 30 && x[1] > x[2]*1.2).sort((a,b) => (b[1]-b[2])-(a[1]-a[2])).slice(0,4)
+    .forEach(([t,v,p]) => al.push(`<b>${t}</b>: ${fmt(v)}, ${fmt(v-p)} sobre su promedio de 3 meses (${fmt(p)})`));
+  const filas = al.map(t => `<div class="alerta"><span>${t}</span></div>`);
+  const dup = duplicados(lista);
+  if(dup.length){
+    filas.push(`<div class="alerta"><span><b>${dup.length} posible(s) duplicado(s)</b> por ${fmt(dup.reduce((s,d) => s+d[1].monto, 0))}. Quita solo los que no correspondan:</span></div>`);
+    dup.forEach(([a,b]) => filas.push(`<div class="alerta"><span>${b.detalle} · ${fmt(b.monto)} · ${a.fecha.substring(8)} y ${b.fecha.substring(8)}</span>${HIST_IDS.has(b.id) ? '' : `<button class="btn btn-danger btn-sm" onclick="eliminarGasto('${b.id}')">Quitar uno</button>`}</div>`));
   }
-
-  enviarLote();
+  document.getElementById('ctl-alertas').innerHTML = filas.join('') || '<div style="color:var(--green);font-size:12px;padding:8px 0">Nada fuera de lo normal.</div>';
 }
 
 // ============================================================
@@ -1102,8 +1148,8 @@ function renderFlujo(){
     const k=MESES_KEY[i];
     const ing=NETO+c.extras[i];
     const gastosReales=gastosRealesMes[k]||0;
-    const mesActual = new Date().toISOString().substring(0, 7);
-const vidaReal=(k<=mesActual&&gastosReales>0)?gastosReales:GASTOS_BASE;
+    const mesActual = hoyLocal().substring(0, 7);
+const vidaReal=k===mesActual?Math.max(gastosReales,GASTOS_BASE):(k<mesActual&&gastosReales>0)?gastosReales:GASTOS_BASE;
     const gast=vidaReal+gespArr[i];
     const flujo=ing-gast;
     acum+=flujo;
@@ -1126,7 +1172,7 @@ const vidaReal=(k<=mesActual&&gastosReales>0)?gastosReales:GASTOS_BASE;
 // hasta:
 // document.getElementById('kpi-falta-sub')...
 
-const hoy = new Date().toISOString().substring(0, 7);
+const hoy = hoyLocal().substring(0, 7);
 let acumHoy = INIT;
 for (let ix = 0; ix < 21; ix++) {
   const kx = MESES_KEY[ix];
@@ -1158,8 +1204,7 @@ if (masterDone) {
 }
   document.getElementById('kpi-master-mes').textContent=masterMes||'Octubre 2026';
   document.getElementById('kpi-master-sub').textContent=masterMes?'Objetivo alcanzado':'Límite: oct 2026';
-  let acum2=INIT;
-  for(let i=0;i<21;i++){acum2+=(NETO+c.extras[i])-(GASTOS_BASE+gespArr[i]);}
+  const acum2=acum;
   const kpiFinal=document.getElementById('kpi-saldo-final');
   kpiFinal.textContent=fmt(acum2);
   kpiFinal.style.color=acum2>=0?'var(--green)':'var(--red)';
@@ -1181,7 +1226,9 @@ function setEsc(e){
 // ============================================================
 function openModal(id){
   editId=id||null;
-  const today=new Date().toISOString().split('T')[0];
+  const today=hoyLocal();
+  document.getElementById('g-rep').value=1;
+  document.getElementById('g-rep-wrap').style.display=id?'none':'';
   if(id){
     const g=gastos.find(x=>x.id===id);
     document.getElementById('modal-title').textContent='Editar gasto';
@@ -1210,20 +1257,28 @@ function guardarGasto(){
   const pago=document.getElementById('g-pago').value;
   const detalle=document.getElementById('g-detalle').value.trim();
   if(!fecha||!monto||isNaN(monto)||monto<=0){alert('Completa fecha y monto válido.');return;}
+  const cambios=[];
   if(editId){
     const idx=gastos.findIndex(x=>x.id===editId);
     gastos[idx]={id:editId,fecha,tipo,detalle,monto,pago};
+    cambios.push(gastos[idx]);
   } else {
-    gastos.push({id:'g'+Date.now(),fecha,tipo,detalle,monto,pago});
+    const n=Math.min(48,Math.max(1,parseInt(document.getElementById('g-rep').value)||1)), base=Date.now();
+    for(let i=0;i<n;i++){
+      const ym=mesMas(fecha,i), ult=new Date(+ym.substring(0,4),+ym.substring(5,7),0).getDate();
+      const g={id:'g'+(base+i),fecha:ym+'-'+String(Math.min(+fecha.substring(8),ult)).padStart(2,'0'),tipo,detalle,monto,pago};
+      gastos.push(g); cambios.push(g);
+    }
   }
-  saveData(); closeModal(); renderGastos(); renderDashboard(); renderFlujo();
+  closeModal(); saveData(cambios);
 }
 
 function eliminarGasto(id){
-  if(HIST_PREVIO.find(h=>h.id===id)){alert('Los registros de historial no se pueden eliminar.');return;}
-  if(!confirm('¿Eliminar este gasto?')) return;
-  gastos=gastos.filter(g=>g.id!==id);
-  saveData(); renderGastos(); renderDashboard();
+  if(HIST_IDS.has(id)){alert('Los registros de historial no se pueden eliminar.');return;}
+  const g=gastos.find(x=>x.id===id);
+  if(!g||!confirm('¿Eliminar '+(g.detalle||g.tipo)+' · S/ '+g.monto+' del '+g.fecha+'?')) return;
+  gastos=gastos.filter(x=>x.id!==id);
+  saveData([{...g,monto:0}]);
 }
 
 function getCatClass(tipo){
@@ -1243,18 +1298,18 @@ function renderGastos(){
   }).sort((a,b)=>b.fecha.localeCompare(a.fecha));
   const total=filtrados.reduce((s,g)=>s+g.monto,0);
   const count=filtrados.length;
-  const GASTOS_MES_BASE=+document.getElementById('p-gastos').value||1700;
+  const vida=filtrados.reduce((s,g)=>s+(bloqueDe(g)==='vida'?g.monto:0),0);
   const cats={};
   filtrados.forEach(g=>{cats[g.tipo]=(cats[g.tipo]||0)+g.monto;});
   const topCat=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
   document.getElementById('resumen-mes-gastos').innerHTML=`
-    <div class="metric"><div class="metric-label">Total gastado</div><div class="metric-val" style="color:${total>GASTOS_MES_BASE?'var(--red)':'var(--green)'}">${fmt(total)}</div><div class="metric-sub">vs presupuesto S/1,700</div></div>
+    <div class="metric"><div class="metric-label">Total gastado</div><div class="metric-val" style="color:${mes&&vida>topeVida()?'var(--red)':'var(--text)'}">${fmt(total)}</div><div class="metric-sub">Vida ${fmt(vida)}${mes?' de '+fmt(topeVida()):''}</div></div>
     <div class="metric"><div class="metric-label">Categoría principal</div><div class="metric-val" style="font-size:14px">${topCat?topCat[0]:'—'}</div><div class="metric-sub">${topCat?fmt(topCat[1]):''}</div></div>
     <div class="metric"><div class="metric-label">Transacciones</div><div class="metric-val">${count}</div><div class="metric-sub">registros</div></div>
     <div class="metric"><div class="metric-label">Promedio por gasto</div><div class="metric-val" style="font-size:16px">${count>0?fmt(total/count):'—'}</div><div class="metric-sub">&nbsp;</div></div>`;
   const mesNombre=mes?document.getElementById('filtro-mes').options[document.getElementById('filtro-mes').selectedIndex].text:'todos los meses';
   document.getElementById('gastos-titulo').textContent=`Gastos · ${mesNombre} (${count} registros · ${fmt(total)})`;
-  const isHist=id=>!!HIST_PREVIO.find(h=>h.id===id);
+  const isHist=id=>HIST_IDS.has(id);
   if(filtrados.length===0){
     document.getElementById('gastos-body').innerHTML='';
     document.getElementById('gastos-empty').style.display='block';
@@ -1276,7 +1331,7 @@ function renderGastos(){
 }
 
 function limpiarFiltros(){
-  document.getElementById('filtro-mes').value='2026-04';
+  document.getElementById('filtro-mes').value=hoyLocal().substring(0,7);
   document.getElementById('filtro-tipo').value='';
   document.getElementById('filtro-buscar').value='';
   renderGastos();
@@ -1290,6 +1345,7 @@ function renderDashboard(){
   const filtrados=gastos.filter(g=>g.fecha.startsWith(mes));
   const total=filtrados.reduce((s,g)=>s+g.monto,0);
   document.getElementById('dash-total-label').textContent=`Total: ${fmt(total)}`;
+  renderControl(mes, filtrados);
   const cats={};
   CATS.forEach(c=>cats[c]=0);
   filtrados.forEach(g=>{if(cats.hasOwnProperty(g.tipo))cats[g.tipo]=(cats[g.tipo]||0)+g.monto;});
@@ -1310,10 +1366,6 @@ function renderDashboard(){
       <div class="bar-track"><div class="bar-fill-inner" style="width:${Math.round(v/maxPago*100)}%;background:${pagoColors[i]||'#888'}"></div></div>
       <div class="bar-val">${fmt(v)}</div>
     </div>`).join('')||'<div style="color:var(--text3);font-size:12px;padding:10px 0">Sin datos</div>';
-  const topCat=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
-  document.getElementById('dash-total').innerHTML=`<div class="metric-label">Total gastado</div><div class="metric-val" style="color:${total>1700?'var(--red)':'var(--green)'}">${fmt(total)}</div><div class="metric-sub">Presupuesto S/ 1,700</div>`;
-  document.getElementById('dash-mayor-cat').innerHTML=`<div class="metric-label">Mayor categoría</div><div class="metric-val" style="font-size:14px">${topCat&&topCat[1]>0?topCat[0]:'—'}</div><div class="metric-sub">${topCat&&topCat[1]>0?fmt(topCat[1]):''}</div>`;
-  document.getElementById('dash-transacciones').innerHTML=`<div class="metric-label">Transacciones</div><div class="metric-val">${filtrados.length}</div><div class="metric-sub">${mes}</div>`;
   // ✅ CORRECTO: llamar las funciones del gráfico histórico y pivot
   renderHistoricoChart();
   renderPivot();
@@ -1422,22 +1474,24 @@ function renderHistoricoChart(){
   gastos.forEach(function(g){var k=g.fecha.substring(0,7);if(!seen[k]){seen[k]=1;meses.push(k);}});
   meses.sort();
   if(!meses.length){el.innerHTML='';return;}
-  var lbl={'2025-08':'Ago 25','2025-09':'Set 25','2025-10':'Oct 25','2025-11':'Nov 25','2025-12':'Dic 25','2026-01':'Ene 26','2026-02':'Feb 26','2026-03':'Mar 26','2026-04':'Abr 26','2026-05':'May 26','2026-06':'Jun 26','2026-07':'Jul 26','2026-08':'Ago 26','2026-09':'Set 26','2026-10':'Oct 26','2026-11':'Nov 26','2026-12':'Dic 26'};
-  var tots=meses.map(function(m){return gastos.filter(function(g){return g.fecha.startsWith(m)&&(filtroMap[g.tipo]!==false);}).reduce(function(s,g){return s+g.monto;},0);});
+  var tM={},vM={};
+  gastos.forEach(function(g){if(filtroMap[g.tipo]===false)return;var k=g.fecha.substring(0,7);tM[k]=(tM[k]||0)+g.monto;if(bloqueDe(g)==='vida')vM[k]=(vM[k]||0)+g.monto;});
+  var tots=meses.map(function(m){return tM[m]||0;});
   var mx=Math.max.apply(null,tots.concat([1]));
-  var H=160,bW=48,gap=8,padL=14,W=padL+meses.length*(bW+gap)+20,sH=H+56;
+  var H=160,bW=48,gap=8,padL=14,W=padL+meses.length*(bW+gap)+20,sH=H+64,TV=topeVida(),y0=H+20;
   var sel=document.getElementById('dash-mes')?document.getElementById('dash-mes').value:'';
   var out='';
   meses.forEach(function(m,i){
-    var v=tots[i],bH=Math.max(4,Math.round(v/mx*H)),x=padL+i*(bW+gap),y=H+8-bH;
-    var c=(m===sel)?'#1a5fa8':(v>2500?'#c0392b':'#2d7a3a');
-    out+='<rect x="'+x+'" y="'+y+'" width="'+bW+'" height="'+bH+'" fill="'+c+'" rx="3" opacity="0.85"/>';
-    out+='<text x="'+(x+bW/2)+'" y="'+(y-4)+'" text-anchor="middle" font-size="9" fill="#555">S/'+Math.round(v).toLocaleString('es-PE')+'</text>';
-    out+='<text x="'+(x+bW/2)+'" y="'+(H+26)+'" text-anchor="middle" font-size="9" fill="#888">'+(lbl[m]||m)+'</text>';
+    var v=tots[i],vd=vM[m]||0,hV=Math.round(vd/mx*H),hT=Math.max(2,Math.round(v/mx*H)),x=padL+i*(bW+gap),on=m===sel;
+    out+='<rect x="'+x+'" y="'+(y0-hT)+'" width="'+bW+'" height="'+Math.max(0,hT-hV)+'" fill="#c8c8c0"/>';
+    out+='<rect x="'+x+'" y="'+(y0-hV)+'" width="'+bW+'" height="'+hV+'" fill="'+(vd>TV?'#c0392b':'#1a5fa8')+'"><title>Vida S/'+Math.round(vd)+' · Resto S/'+Math.round(v-vd)+'</title></rect>';
+    if(hV>14) out+='<text x="'+(x+bW/2)+'" y="'+(y0-hV+11)+'" text-anchor="middle" font-size="9" fill="#fff">'+Math.round(vd).toLocaleString('es-PE')+'</text>';
+    out+='<text x="'+(x+bW/2)+'" y="'+(y0-hT-4)+'" text-anchor="middle" font-size="9" fill="#555">S/'+Math.round(v).toLocaleString('es-PE')+'</text>';
+    out+='<text x="'+(x+bW/2)+'" y="'+(y0+14)+'" text-anchor="middle" font-size="9" font-weight="'+(on?700:400)+'" fill="'+(on?'#1a1a18':'#8a8a85')+'">'+mesLabel(m)+'</text>';
   });
-  var ly=H+8-Math.round(1700/mx*H);
+  var ly=y0-Math.round(TV/mx*H);
   out+='<line x1="'+padL+'" y1="'+ly+'" x2="'+(W-10)+'" y2="'+ly+'" stroke="#b06010" stroke-width="1.5" stroke-dasharray="5,3" opacity="0.8"/>';
-  out+='<text x="'+(W-10)+'" y="'+(ly-3)+'" font-size="9" fill="#b06010" text-anchor="end">S/1,700</text>';
+  out+='<rect x="'+padL+'" y="'+(y0+26)+'" width="9" height="9" fill="#1a5fa8"/><text x="'+(padL+13)+'" y="'+(y0+34)+'" font-size="9" fill="#555">Vida (roja si pasa el tope)</text><rect x="'+(padL+140)+'" y="'+(y0+26)+'" width="9" height="9" fill="#c8c8c0"/><text x="'+(padL+153)+'" y="'+(y0+34)+'" font-size="9" fill="#555">Resto</text><text x="'+(padL+190)+'" y="'+(y0+34)+'" font-size="9" fill="#b06010">- - Tope Vida S/'+TV.toLocaleString('es-PE')+'</text>';
   // ✅ Solo asigna innerHTML, NO llama de nuevo a renderHistoricoChart()
   el.innerHTML='<svg width="'+W+'" height="'+sH+'" xmlns="http://www.w3.org/2000/svg" style="display:block">'+out+'</svg>';
 }
@@ -1445,6 +1499,14 @@ function renderHistoricoChart(){
 // ============================================================
 // EXPORTAR EXCEL
 // ============================================================
+// La librería (~900 KB) se descarga solo al exportar, no al abrir la página
+function conExcel(fn){
+  if(window.XLSX) return fn();
+  const t=document.createElement('script');
+  t.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  t.onload=fn; t.onerror=()=>alert('No se pudo cargar el exportador. Revisa tu conexión.');
+  document.head.appendChild(t);
+}
 function exportarExcel(modo){
   var mes=document.getElementById('filtro-mes').value;
   var datos=modo==='mes'&&mes?gastos.filter(function(g){return g.fecha.startsWith(mes);}):gastos;
@@ -1467,7 +1529,7 @@ function exportarExcel(modo){
   var ws2=XLSX.utils.aoa_to_sheet(pivot2);
   ws2['!cols']=[{wch:10},{wch:10}].concat(cats.map(function(){return {wch:14};}));
   XLSX.utils.book_append_sheet(wb,ws2,'Resumen por mes');
-  XLSX.writeFile(wb,modo==='mes'&&mes?'Gastos_'+mes+'.xlsx':'Gastos_Historico_'+new Date().toISOString().substring(0,10)+'.xlsx');
+  XLSX.writeFile(wb,modo==='mes'&&mes?'Gastos_'+mes+'.xlsx':'Gastos_Historico_'+hoyLocal()+'.xlsx');
 }
 
 // ============================================================
@@ -1487,56 +1549,19 @@ document.getElementById('modal').addEventListener('click', e=>{ if(e.target===do
 // ============================================================
 // INIT
 // ============================================================
-(async function(){
-  setSyncIndicator('syncing','Inicializando...');
+(function(){
+  // 1) Pintar al instante con lo guardado en este equipo
   gastos = [...HIST_PREVIO];
-  
-  // Rescatar pendientes locales ANTES de hacer loadData
   try {
-    const raw = localStorage.getItem('javier_gastos');
-    if(raw){
-      const locales = JSON.parse(raw);
-      const pendientesLocales = locales.filter(g => 
-        !HIST_PREVIO.find(h => h.id === g.id)
-      );
-      if(pendientesLocales.length > 0){
-        console.log('Pendientes locales rescatados:', pendientesLocales.length);
-        pendientesLocales.forEach(g => gastos.push(g));
-      }
-    }
+    const locales = JSON.parse(localStorage.getItem('javier_gastos')) || [];
+    locales.forEach(g => { if(!HIST_IDS.has(g.id) && g.monto > 0) gastos.push(g); });
   } catch(e){}
-
-  renderFlujo();
-  
-  // Auto-seleccionar mes actual en filtro-mes
-  const _hoyMes = new Date().toISOString().substring(0, 7);
-  const _selMes = document.getElementById('filtro-mes');
-  if (_selMes) {
-  const _opt = _selMes.querySelector(`option[value="${_hoyMes}"]`);
-  if (_opt) _opt.selected = true;
-  }
-  const _selDash = document.getElementById('dash-mes');
-  if (_selDash) {
-  const _optDash = _selDash.querySelector(`option[value="${_hoyMes}"]`);
-  if (_optDash) _optDash.selected = true;
-  }
-  
-  renderGastos();
+  renderTodo();
   setEsc('base');
-  
-  // Sincronizar con nube — los pendientes se subirán dentro de loadData
-  await loadData();
-  
-  // Si hay pendientes que no llegaron a la nube, subirlos ahora
-  const pendientes = gastos.filter(g => !HIST_PREVIO.find(h => h.id === g.id));
-  if(pendientes.length > 0){
-    console.log('Subiendo pendientes:', pendientes.length);
-    saveData();
-  }
-
-  setInterval(function(){
-    if(SYNC_ENABLED && !isSaving) loadData();
-  }, 30000);
+  // 2) Sincronizar en segundo plano; luego solo con la pestaña visible
+  sincronizar();
+  setInterval(() => { if(!document.hidden) sincronizar(); }, 300000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden && Date.now()-ultimaSync > 60000) sincronizar(); });
 })();
 </script>
 </body>
