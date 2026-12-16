@@ -139,7 +139,7 @@
 
 <div class="nav">
   <div class="nav-brand">JA · Finanzas</div>
-  <div id="sync-indicator" title="Clic para sincronizar ahora" onclick="sincronizar()" style="cursor:pointer;font-size:10px;padding:0 10px;color:var(--text3);min-width:120px"></div>
+  <div id="sync-indicator" title="Clic para sincronizar ahora" onclick="sincronizar(true)" style="cursor:pointer;font-size:10px;padding:0 10px;color:var(--text3);min-width:120px"></div>
   <div class="nav-tab" onclick="showPage('flujo',event)">Flujo de Caja</div>
   <div class="nav-tab" onclick="showPage('gastos',event)">Registro de Gastos</div>
   <div class="nav-tab active" onclick="showPage('resumen',event)">Dashboard</div>
@@ -942,6 +942,19 @@ const HIST_IDS = new Set(HIST_PREVIO.map(h => h.id));
 // COLA: solo lo creado, editado o borrado que la nube aún no confirma. Borrado = monto 0.
 let cola = {};
 try { cola = JSON.parse(localStorage.getItem('javier_cola')) || {}; } catch(e){}
+
+// CLAVE de la nube: se escribe una vez por equipo y nunca va en este código
+let clave = '', avisada = false;
+try { clave = localStorage.getItem('javier_clave') || ''; } catch(e){}
+const conClave = () => clave ? '&k=' + encodeURIComponent(clave) : '';
+function errorClave(){ const e = new Error('clave'); e.clave = true; return e; }
+function pedirClave(){
+  const k = prompt(clave ? 'La clave guardada no es correcta. Escríbela de nuevo:' : 'Escribe la clave de tus gastos (solo una vez en este equipo):');
+  if(!k || !k.trim()) return false;
+  clave = k.trim();
+  try { localStorage.setItem('javier_clave', clave); } catch(e){}
+  return true;
+}
 function guardarLocal(){
   try {
     localStorage.setItem('javier_gastos', JSON.stringify(gastos));
@@ -952,8 +965,9 @@ function igual(a,b){ return a.fecha===b.fecha && a.tipo===b.tipo && String(a.det
 function renderTodo(){ llenarMeses(); renderGastos(); renderFlujo(); renderDashboard(); }
 
 async function loadData(){
-  const res = await fetch(GAS_URL + '?action=load&ts=' + Date.now(), { cache: 'no-store' });
+  const res = await fetch(GAS_URL + '?action=load&ts=' + Date.now() + conClave(), { cache: 'no-store' });
   const data = JSON.parse(await res.text());
+  if(data.status === 'clave') throw errorClave();
   if(!Array.isArray(data.gastos)) throw new Error('respuesta sin gastos');
   const nube = new Map();
   data.gastos.forEach(g => { if(g.id && !HIST_IDS.has(g.id)) nube.set(g.id, g); });
@@ -983,14 +997,16 @@ async function subirCola(){
   for(let i = 0; i < lista.length; i += LOTE){
     setSyncIndicator('syncing', 'Guardando ' + Math.min(i+LOTE, lista.length) + '/' + lista.length + '...');
     const payload = btoa(unescape(encodeURIComponent(JSON.stringify(lista.slice(i, i+LOTE)))));
-    const r = await fetch(GAS_URL + '?action=save&data=' + encodeURIComponent(payload) + '&ts=' + Date.now(), { cache: 'no-store' });
+    const r = await fetch(GAS_URL + '?action=save&data=' + encodeURIComponent(payload) + '&ts=' + Date.now() + conClave(), { cache: 'no-store' });
     const result = JSON.parse(await r.text());
+    if(result.status === 'clave') throw errorClave();
     if(result.status !== 'ok') throw new Error(result.message || 'la nube rechazó el guardado');
   }
 }
 
 let otraVez = false, ultimaSync = 0;
-async function sincronizar(){
+async function sincronizar(manual){
+  if(manual) avisada = false;
   if(!SYNC_ENABLED) return;
   if(isSaving){ otraVez = true; return; }
   isSaving = true;
@@ -1005,7 +1021,10 @@ async function sincronizar(){
   } catch(e){
     console.error('sync:', e);
     const n = Object.keys(cola).length;
-    setSyncIndicator('error', 'Sin conexión con la nube' + (n ? ' · ' + n + ' pendiente(s) a salvo aquí' : ''));
+    if(e.clave){
+      setSyncIndicator('error', 'Falta la clave · toca aquí' + (n ? ' · ' + n + ' pendiente(s) a salvo aquí' : ''));
+      if(!avisada){ avisada = true; if(pedirClave()){ avisada = false; otraVez = true; } }
+    } else setSyncIndicator('error', 'Sin conexión con la nube' + (n ? ' · ' + n + ' pendiente(s) a salvo aquí' : ''));
   }
   isSaving = false;
   if(otraVez){ otraVez = false; sincronizar(); }
