@@ -12,9 +12,10 @@
   function pedir(v){return fetch(URL_+'?action=app&v='+(v||'')+'&k='+encodeURIComponent(clave)+'&ts='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(JSON.parse)}
   function aviso(){var b=document.createElement('button');b.textContent='Hay una versión nueva · Actualizar';b.style.cssText='position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;width:auto;padding:12px 18px;border:0;border-radius:99px;background:#111827;color:#fff;font:600 14px system-ui;cursor:pointer';b.onclick=function(){location.reload()};document.body.appendChild(b)}
   if(app&&app.html&&clave){ // abre al instante, también sin internet, y revisa si hay versión nueva
-    abrir(app.html);
-    pedir(app.v).then(function(d){if(d.status==='ok'&&d.html&&d.v!==app.v){set(LA,JSON.stringify({v:d.v,html:d.html}));aviso()}}).catch(function(){});
-    return}
+    document.body.style.display='none'; // reemplaza la puerta solo cuando la página terminó de cargar; antes, quedaría encima
+    window.addEventListener('load',function(){setTimeout(function(){abrir(app.html);revisar()},0)});return}
+  function revisar(){
+    pedir(app.v).then(function(d){if(d.status==='ok'&&d.html&&d.v!==app.v){set(LA,JSON.stringify({v:d.v,html:d.html}));aviso()}}).catch(function(){})}
   function msg(t,e){$('pm').textContent=t;$('pm').className=e?'e':''}
   function entrar(){$('pb').disabled=true;msg('Abriendo...');
     pedir('').then(function(d){
